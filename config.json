@@ -1,0 +1,35 @@
+{
+  "DISCORD_CLIENT_ID": "1444771989695758436",
+  "DISCORD_CLIENT_SECRET": "bDSEx3r4TsV9JejxHabj6a-IuPse0_8a",
+  "DISCORD_REDIRECT_URI": "https://sterlingoffice.xo.je/auth/callback",
+  "DISCORD_GUILD_ID": "1304936784303493211",
+  "BOT_TOKEN": "XXX",
+  "BOT_API_SECRET": "2iFj4sDkLg8tRm1oQxVz9pYh0wCb3nEa7u6HjGxP5qKW",
+  "PORT_SITE": 3000,
+  "PORT_BOT_API": 4001,
+  "DATABASE": {
+    "type": "mysql",
+    "host": "sql313.infinityfree.com",
+    "user": "if0_40562543",
+    "password": "lhASRtjE8SK",
+    "database": "if0_40562543_db",
+    "connectionLimit": 10
+  },
+  "DISCORD_ROLES": {
+    "Avocat Associé": "1444774193626349760",
+    "Avocat Senior": "1444774202350768309",
+    "Avocat": "1444774204896444499",
+    "Avocat Junior": "1444774207404769436",
+    "Client": "1444774770901127218"
+  },
+  "WHITELISTED_GRADES": [
+    "Avocat Associé",
+    "Avocat Senior",
+    "Avocat",
+    "Avocat Junior"
+  ],
+  "CATEGORY_CONTRATS_ID": "1444465915549974538",
+  "ROLE_AVOCAT_PING_IDS": [
+    "1445382510547832872"
+  ]
+}

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dossier partagé - Sterling Law Office</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .shared-container {
+            max-width: 1200px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+        .shared-header {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .shared-watermark {
+            text-align: center;
+            color: rgba(255,255,255,0.9);
+            font-size: 12px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="shared-container">
+        <div class="shared-header">
+            <h1>🔒 Dossier Confidentiel</h1>
+            <p style="color: #e74c3c; font-weight: 600;">⚠️ Ce lien est temporaire et confidentiel</p>
+        </div>
+
+        <div id="sharedContent">
+            <p style="text-align: center; color: white;">Chargement...</p>
+        </div>
+
+        <div class="shared-watermark">
+            <p>Sterling Law Office - Document confidentiel</p>
+            <p>Ce lien expirera automatiquement</p>
+        </div>
+    </div>
+
+    <script>
+        async function loadSharedCase() {
+            const token = window.location.pathname.split('/').pop();
+            
+            try {
+                const response = await fetch(`/api/shared/${token}`);
+                
+                if (!response.ok) {
+                    document.getElementById('sharedContent').innerHTML = `
+                        <div class="detail-card" style="text-align: center;">
+                            <h2 style="color: #e74c3c;">❌ Lien expiré ou invalide</h2>
+                            <p>Ce lien de partage n'est plus accessible.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const data = await response.json();
+                const affaire = data.affaire;
+                const preuves = data.preuves;
+
+                document.getElementById('sharedContent').innerHTML = `
+                    <div class="detail-card">
+                        <h2>${affaire.titre}</h2>
+                        
+                        <div class="detail-grid">
+                            <div class="detail-item">
+                                <strong>Type</strong>
+                                <span>${affaire.type_affaire}</span>
+                            </div>
+                            <div class="detail-item">
+                                <strong>Statut</strong>
+                                <span class="badge">${affaire.statut}</span>
+                            </div>
+                            <div class="detail-item">
+                                <strong>Client</strong>
+                                <span>${affaire.client_nom || 'N/A'} ${affaire.client_prenom || ''}</span>
+                            </div>
+                            <div class="detail-item">
+                                <strong>Avocat</strong>
+                                <span>${affaire.avocat_nom || 'Non assigné'}</span>
+                            </div>
+                        </div>
+                        
+                        ${affaire.victimes && affaire.victimes.length > 0 ? `
+                            <div class="detail-section">
+                                <h3>Victimes</h3>
+                                <ul>
+                                    ${affaire.victimes.map(v => `<li>${v}</li>`).join('')}
+                                </ul>
+                            </div>
+                        ` : ''}
+                        
+                        ${affaire.chefs_inculpation && affaire.chefs_inculpation.length > 0 ? `
+                            <div class="detail-section">
+                                <h3>Chefs d'inculpation</h3>
+                                <ul>
+                                    ${affaire.chefs_inculpation.map(c => `<li>${c}</li>`).join('')}
+                                </ul>
+                            </div>
+                        ` : ''}
+                        
+                        ${affaire.description ? `
+                            <div class="detail-section">
+                                <h3>Description</h3>
+                                <p>${affaire.description}</p>
+                            </div>
+                        ` : ''}
+                    </div>
+
+                    ${preuves.length > 0 ? `
+                        <div class="detail-card" style="margin-top: 20px;">
+                            <h2>📁 Preuves et Documents (${preuves.length})</h2>
+                            <div class="preuves-grid">
+                                ${preuves.map(p => `
+                                    <div class="proof-card" data-type="${p.type}">
+                                        <div class="proof-header">
+                                            <span class="proof-type-badge">${getProofTypeIcon(p.type)} ${p.type}</span>
+                                        </div>
+                                        <h4>${p.titre}</h4>
+                                        <div class="proof-content">
+                                            ${renderProofContent(p)}
+                                        </div>
+                                        <small class="proof-date">Ajouté le ${formatDate(p.date_ajout)}</small>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                `;
+            } catch (error) {
+                console.error('Erreur:', error);
+                document.getElementById('sharedContent').innerHTML = `
+                    <div class="detail-card" style="text-align: center;">
+                        <h2 style="color: #e74c3c;">❌ Erreur de chargement</h2>
+                        <p>Impossible de charger ce dossier.</p>
+                    </div>
+                `;
+            }
+        }
+
+        function getProofTypeIcon(type) {
+            const icons = {
+                'texte': '📄',
+                'image': '🖼️',
+                'video': '🎥'
+            };
+            return icons[type] || '📎';
+        }
+
+        function renderProofContent(proof) {
+            switch(proof.type) {
+                case 'texte':
+                    return `<p>${proof.contenu}</p>`;
+                case 'image':
+                    return `<img src="${proof.contenu}" alt="${proof.titre}" class="proof-image">`;
+                case 'video':
+                    return `<video controls class="proof-video"><source src="${proof.contenu}">Votre navigateur ne supporte pas la vidéo.</video>`;
+                default:
+                    return `<p>${proof.contenu}</p>`;
+            }
+        }
+
+        function formatDate(dateString) {
+            if (!dateString) return 'N/A';
+            const date = new Date(dateString);
+            return date.toLocaleDateString('fr-FR', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        loadSharedCase();
+    </script>
+</body>
+</html>

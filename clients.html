@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clients - Sterling Law Office</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>Sterling Law</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/dashboard.html" class="nav-link">Tableau de bord</a>
+                <a href="/affaires.html" class="nav-link">Affaires</a>
+                <a href="/clients.html" class="nav-link active">Clients</a>
+                <a href="/commis_office.html" class="nav-link">Commis d'Office</a>
+                <a href="/users.html" class="nav-link" id="usersLink" style="display: none;">Utilisateurs</a>
+            </nav>
+            <div class="sidebar-user" id="userInfo">
+                <!-- Chargé dynamiquement -->
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="page-header">
+                <h1>Gestion des Clients</h1>
+                <button class="btn-primary" onclick="openCreateClientModal()">
+                    Créer un Client
+                </button>
+            </header>
+            
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Nom</th>
+                            <th>Prénom</th>
+                            <th>Email</th>
+                            <th>Téléphone</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="clientsTableBody">
+                        <tr>
+                            <td colspan="5" class="text-center">Chargement...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Création de Client -->
+    <div id="createClientModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Créer un nouveau client</h2>
+                <span class="modal-close" onclick="closeCreateClientModal()">&times;</span>
+            </div>
+            <form id="createClientForm" onsubmit="handleCreateClient(event)">
+                <div class="form-group">
+                    <label for="nom">Nom *</label>
+                    <input type="text" id="nom" name="nom" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="prenom">Prénom *</label>
+                    <input type="text" id="prenom" name="prenom" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="discord_username">Pseudo Discord (optionnel)</label>
+                    <input type="text" id="discord_username" name="discord_username" 
+                           placeholder="username (sans @)">
+                    <small>Si renseigné, le rôle "Client" sera attribué automatiquement sur Discord</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email">
+                </div>
+
+                <div class="form-group">
+                    <label for="telephone">Téléphone</label>
+                    <input type="tel" id="telephone" name="telephone">
+                </div>
+
+                <div class="form-group">
+                    <label for="adresse">Adresse</label>
+                    <textarea id="adresse" name="adresse" rows="3"></textarea>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn-secondary" onclick="closeCreateClientModal()">
+                        Annuler
+                    </button>
+                    <button type="submit" class="btn-primary">
+                        Créer le client
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Modification de Client -->
+    <div id="editClientModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Modifier le client</h2>
+                <span class="modal-close" onclick="closeEditClientModal()">&times;</span>
+            </div>
+            <form id="editClientForm" onsubmit="handleEditClient(event)">
+                <input type="hidden" id="edit_client_id" name="id">
+                
+                <div class="form-group">
+                    <label for="edit_nom">Nom *</label>
+                    <input type="text" id="edit_nom" name="nom" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="edit_prenom">Prénom *</label>
+                    <input type="text" id="edit_prenom" name="prenom" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="edit_email">Email</label>
+                    <input type="email" id="edit_email" name="email">
+                </div>
+
+                <div class="form-group">
+                    <label for="edit_telephone">Téléphone</label>
+                    <input type="tel" id="edit_telephone" name="telephone">
+                </div>
+
+                <div class="form-group">
+                    <label for="edit_adresse">Adresse</label>
+                    <textarea id="edit_adresse" name="adresse" rows="3"></textarea>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn-secondary" onclick="closeEditClientModal()">
+                        Annuler
+                    </button>
+                    <button type="submit" class="btn-primary">
+                        Modifier
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/main.js"></script>
+    <script>
+        let currentClients = [];
+
+        async function init() {
+            const user = await checkAuth();
+            if (!user) return;
+
+            displayUserInfo(user);
+            await loadClients();
+        }
+
+        async function loadClients() {
+            try {
+                const clients = await fetch('/api/clients').then(r => r.json());
+                currentClients = clients;
+                const tbody = document.getElementById('clientsTableBody');
+                
+                if (clients.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center">Aucun client trouvé</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = clients.map(client => `
+                    <tr>
+                        <td>${client.nom}</td>
+                        <td>${client.prenom}</td>
+                        <td>${client.email || 'N/A'}</td>
+                        <td>${client.telephone || 'N/A'}</td>
+                        <td>
+                            <button class="btn-small" onclick="viewClient(${client.id})">
+                                Voir détails
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Erreur chargement clients:', error);
+            }
+        }
+
+        function openCreateClientModal() {
+            document.getElementById('createClientModal').style.display = 'flex';
+        }
+
+        function closeCreateClientModal() {
+            document.getElementById('createClientModal').style.display = 'none';
+            document.getElementById('createClientForm').reset();
+        }
+
+        async function handleCreateClient(event) {
+            event.preventDefault();
+            event.stopPropagation();
+            
+            const form = event.target;
+            const submitBtn = form.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            
+            const formData = new FormData(form);
+            
+            const clientData = {
+                nom: formData.get('nom'),
+                prenom: formData.get('prenom'),
+                email: formData.get('email'),
+                telephone: formData.get('telephone'),
+                adresse: formData.get('adresse'),
+                discord_username: formData.get('discord_username')
+            };
+            
+            try {
+                const response = await fetch('/api/clients', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(clientData)
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.discord_role_added) {
+                        alert('Client créé avec succès ! Le rôle Discord a été attribué.');
+                    } else if (result.discord_error) {
+                        alert('Client créé, mais erreur Discord : ' + result.discord_error);
+                    } else {
+                        alert('Client créé avec succès !');
+                    }
+                    closeCreateClientModal();
+                    await loadClients();
+                } else {
+                    const error = await response.json();
+                    alert('Erreur lors de la création : ' + (error.error || 'Erreur inconnue'));
+                }
+            } catch (error) {
+                console.error('Erreur création client:', error);
+                alert('Erreur lors de la création du client');
+            } finally {
+                submitBtn.disabled = false;
+            }
+        }
+
+        function openEditClientModal(clientId) {
+            const client = currentClients.find(c => c.id === clientId);
+            if (!client) return;
+
+            document.getElementById('edit_client_id').value = client.id;
+            document.getElementById('edit_nom').value = client.nom;
+            document.getElementById('edit_prenom').value = client.prenom;
+            document.getElementById('edit_email').value = client.email || '';
+            document.getElementById('edit_telephone').value = client.telephone || '';
+            document.getElementById('edit_adresse').value = client.adresse || '';
+
+            document.getElementById('editClientModal').style.display = 'flex';
+        }
+
+        function closeEditClientModal() {
+            document.getElementById('editClientModal').style.display = 'none';
+            document.getElementById('editClientForm').reset();
+        }
+
+        function viewClient(clientId) {
+            window.location.href = `/client_detail.html?id=${clientId}`;
+        }
+
+        async function handleEditClient(event) {
+            event.preventDefault();
+            
+            const form = event.target;
+            const formData = new FormData(form);
+            const clientId = formData.get('id');
+            
+            const clientData = {
+                nom: formData.get('nom'),
+                prenom: formData.get('prenom'),
+                email: formData.get('email'),
+                telephone: formData.get('telephone'),
+                adresse: formData.get('adresse')
+            };
+            
+            try {
+                const response = await fetch(`/api/clients/${clientId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(clientData)
+                });
+                
+                if (response.ok) {
+                    alert('Client modifié avec succès !');
+                    closeEditClientModal();
+                    await loadClients();
+                } else {
+                    const error = await response.json();
+                    alert('Erreur lors de la modification : ' + (error.error || 'Erreur inconnue'));
+                }
+            } catch (error) {
+                console.error('Erreur modification client:', error);
+                alert('Erreur lors de la modification du client');
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>

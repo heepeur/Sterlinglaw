@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fiche Client - Sterling Law Office</title>
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+    <div class="container">
+        <aside class="sidebar">
+            <div class="sidebar-header"><h2>Sterling Law</h2></div>
+            <nav class="sidebar-nav">
+                <a href="/dashboard.html" class="nav-link">Tableau de bord</a>
+                <a href="/affaires.html" class="nav-link">Affaires</a>
+                <a href="/clients.html" class="nav-link active">Clients</a>
+                <a href="/commis_office.html" class="nav-link">Commis d’Office</a>
+                <a href="/users.html" class="nav-link" id="usersLink" style="display: none;">Utilisateurs</a>
+            </nav>
+            <div class="sidebar-user" id="userInfo"></div>
+        </aside>
+
+        <main class="main-content">
+            <header class="page-header">
+                <h1>Fiche Client</h1>
+                <div>
+                    <button class="btn-primary" onclick="openCreateContractModal()" style="margin-right: 10px;">📄 Créer un contrat</button>
+                    <button class="btn-secondary" onclick="window.location.href='/clients.html'">Retour</button>
+                </div>
+            </header>
+
+            <!-- Informations Client -->
+            <div class="detail-card" id="clientInfo">
+                <p>Chargement...</p>
+            </div>
+
+            <!-- Statistiques -->
+            <div class="stats-grid" id="statsGrid" style="display: none;"></div>
+
+            <!-- Contrats et Factures -->
+            <div class="contracts-section" id="contractsSection" style="display: none;">
+                <h2>Contrats et Factures</h2>
+                <div id="contractsList"></div>
+            </div>
+
+            <!-- Commis d'Office -->
+            <div class="contracts-section" id="commissSection" style="display: none;">
+                <h2>Déclarations de commis d’office</h2>
+                <div id="commissList"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Création de Contrat -->
+    <div id="createContractModal" class="modal" style="display:none;">
+        <div class="modal-content" style="max-width:700px;">
+            <div class="modal-header">
+                <h2>Créer un contrat</h2>
+                <span class="modal-close" onclick="closeCreateContractModal()">&times;</span>
+            </div>
+            <form id="createContractForm" onsubmit="handleCreateContract(event)">
+                <div class="form-group">
+                    <label>Client</label>
+                    <input type="text" id="contract_client_name" readonly style="background-color:#f5f5f5;" />
+                </div>
+
+                <div class="form-group">
+                    <label for="contract_affaire">Affaire associée (optionnel)</label>
+                    <select id="contract_affaire" name="affaire_id">
+                        <option value="">Aucune affaire</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="contract_description">Description du service *</label>
+                    <textarea id="contract_description" name="description" rows="3" required placeholder="Détails du service fourni..."></textarea>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="contract_prix">Prix de base (€) *</label>
+                        <input type="number" id="contract_prix" name="prix_base" step="0.01" required placeholder="1000.00" onchange="calculateTotal()" />
+                    </div>
+
+                    <div class="form-group">
+                        <label for="contract_periodicite">Périodicité *</label>
+                        <select id="contract_periodicite" name="periodicite" required>
+                            <option value="Ponctuel">Ponctuel</option>
+                            <option value="Hebdomadaire">Hebdomadaire</option>
+                            <option value="Mensuel">Mensuel</option>
+                            <option value="Trimestriel">Trimestriel</option>
+                            <option value="Annuel">Annuel</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Taxes applicables</label>
+                    <div class="taxes-grid">
+                        <label class="tax-checkbox"><input type="checkbox" name="tax_affaire_mediatique" onchange="calculateTotal()" /> <span>Affaire médiatique (25%)</span></label>
+                        <label class="tax-checkbox"><input type="checkbox" name="tax_comparution_immediate" onchange="calculateTotal()" /> <span>Comparution Immédiate (15%)</span></label>
+                        <label class="tax-checkbox"><input type="checkbox" name="tax_contribution_bienveillance" onchange="calculateTotal()" /> <span>Contribution Bienveillance Client (2%)</span></label>
+                        <label class="tax-checkbox"><input type="checkbox" name="tax_eco_participation" checked disabled /> <span>Éco Participation (5%) <strong>[OBLIGATOIRE]</strong></span></label>
+                        <label class="tax-checkbox"><input type="checkbox" name="tax_frais_bancaires" onchange="calculateTotal()" /> <span>Frais Bancaires (3%)</span></label>
+                        <label class="tax-checkbox"><input type="checkbox" name="tax_frais_deplacement" onchange="calculateTotal()" /> <span>Frais Déplacement (3%)</span></label>
+                        <label class="tax-checkbox"><input type="checkbox" name="tax_frais_pressing" onchange="calculateTotal()" /> <span>Frais Pressing (4%)</span></label>
+                        <label class="tax-checkbox"><input type="checkbox" name="tax_intervention_urgente" onchange="calculateTotal()" /> <span>Intervention Urgente (10%)</span></label>
+                        <label class="tax-checkbox"><input type="checkbox" name="tax_participation_carbone" onchange="calculateTotal()" /> <span>Participation Carbone (3%)</span></label>
+                        <label class="tax-checkbox"><input type="checkbox" name="tax_surcharge_administrative" onchange="calculateTotal()" /> <span>Surcharge Administrative (5%)</span></label>
+                    </div>
+                </div>
+
+                <div class="total-summary">
+                    <div class="total-line"><span>Prix de base :</span> <span id="summary_base">0.00 $</span></div>
+                    <div class="total-line"><span>Taxes :</span> <span id="summary_taxes">0.00 $</span></div>
+                    <div class="total-line total-final"><strong>Total TTC :</strong> <strong id="summary_total">0.00 $</strong></div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn-secondary" onclick="closeCreateContractModal()">Annuler</button>
+                    <button type="submit" class="btn-primary">Créer le contrat</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/main.js"></script>
+    <script>
+    // ---------- JS unifié et corrigé ----------
+    (function () {
+        let currentClientId = null;
+        let currentClient = null;
+
+        const TAX_RATES = {
+            'affaire_mediatique': 25,
+            'comparution_immediate': 15,
+            'contribution_bienveillance': 2,
+            'eco_participation': 5,
+            'frais_bancaires': 3,
+            'frais_deplacement': 3,
+            'frais_pressing': 4,
+            'intervention_urgente': 10,
+            'participation_carbone': 3,
+            'surcharge_administrative': 5
+        };
+
+        // --- Init ---
+        async function init() {
+            try {
+                const user = await checkAuth(); // défini dans /js/main.js
+                if (!user) return;
+                displayUserInfo(user);
+
+                const urlParams = new URLSearchParams(window.location.search);
+                currentClientId = urlParams.get('id');
+
+                if (currentClientId) {
+                    await loadClientDetail(currentClientId);
+                    await loadClientStats(currentClientId);
+                    await loadClientContracts(currentClientId);
+                    await loadClientCommisOffice(currentClientId);
+                } else {
+                    document.getElementById('clientInfo').innerHTML = '<p class="error">ID client manquant</p>';
+                }
+
+                // bind modal close on Escape
+                document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCreateContractModal(); });
+            } catch (err) {
+                console.error('Init error:', err);
+            }
+        }
+
+        // --- Load client details ---
+        async function loadClientDetail(id) {
+            try {
+                const res = await fetch(`/api/clients/${id}`);
+                if (!res.ok) throw new Error('Erreur chargement client');
+                const client = await res.json();
+                currentClient = client;
+
+                document.getElementById('clientInfo').innerHTML = `
+                    <h2>${escapeHtml(client.nom)} ${escapeHtml(client.prenom)}</h2>
+                    <div class="detail-grid">
+                        <div class="detail-item"><strong>Email</strong><span>${escapeHtml(client.email || 'N/A')}</span></div>
+                        <div class="detail-item"><strong>Téléphone</strong><span>${escapeHtml(client.telephone || 'N/A')}</span></div>
+                        <div class="detail-item"><strong>Adresse</strong><span>${escapeHtml(client.adresse || 'N/A')}</span></div>
+                        <div class="detail-item"><strong>Client depuis</strong><span>${formatDate(client.date_creation)}</span></div>
+                    </div>
+                `;
+            } catch (err) {
+                console.error('Erreur chargement client:', err);
+            }
+        }
+
+        // --- Load client stats ---
+        async function loadClientStats(id) {
+            try {
+                const res = await fetch(`/api/clients/${id}/stats`);
+                if (!res.ok) throw new Error('Erreur chargement stats');
+                const stats = await res.json();
+
+                document.getElementById('statsGrid').style.display = 'grid';
+                document.getElementById('statsGrid').innerHTML = `
+                    <div class="stat-card"><div class="stat-icon">📁</div><div class="stat-content"><h3>${stats.total_affaires || 0}</h3><p>Affaires totales</p></div></div>
+                    <div class="stat-card"><div class="stat-icon">⏳</div><div class="stat-content"><h3>${stats.affaires_en_cours || 0}</h3><p>En cours</p></div></div>
+                    <div class="stat-card"><div class="stat-icon">✅</div><div class="stat-content"><h3>${stats.affaires_terminees || 0}</h3><p>Terminées</p></div></div>
+                    <div class="stat-card"><div class="stat-icon">📄</div><div class="stat-content"><h3>${stats.total_contrats || 0}</h3><p>Contrats totaux</p></div></div>
+                    <div class="stat-card stat-success"><div class="stat-icon">💰</div><div class="stat-content"><h3>${parseFloat(stats.total_paye || 0).toFixed(2)} $</h3><p>Total payé</p></div></div>
+                    <div class="stat-card stat-warning"><div class="stat-icon">⚠️</div><div class="stat-content"><h3>${parseFloat(stats.total_impaye || 0).toFixed(2)} $</h3><p>Total impayé</p></div></div>
+                    <div class="stat-card"><div class="stat-icon">⚖️</div><div class="stat-content"><h3>${stats.total_commis_office || 0}</h3><p>Commis d’office</p></div></div>
+                    <div class="stat-card stat-success"><div class="stat-icon">💵</div><div class="stat-content"><h3>${parseFloat(stats.total_commis_paye || 0).toFixed(2)} $</h3><p>Commis payés</p></div></div>
+                    <div class="stat-card stat-warning"><div class="stat-icon">⏳</div><div class="stat-content"><h3>${parseFloat(stats.total_commis_impaye || 0).toFixed(2)} $</h3><p>Commis impayés</p></div></div>
+                `;
+            } catch (err) {
+                console.error('Erreur chargement stats:', err);
+            }
+        }
+
+        // --- Load client contracts ---
+        async function loadClientContracts(id) {
+            try {
+                const res = await fetch(`/api/clients/${id}/contrats`);
+                if (!res.ok) throw new Error('Erreur chargement contrats');
+                const contrats = await res.json();
+
+                document.getElementById('contractsSection').style.display = 'block';
+                const container = document.getElementById('contractsList');
+
+                if (!contrats || contrats.length === 0) {
+                    container.innerHTML = '<p class="no-data">Aucun contrat pour ce client</p>';
+                    return;
+                }
+
+                container.innerHTML = contrats.map(c => {
+                    let statusClass = 'contract-unpaid';
+                    let badgeClass = 'badge-warning';
+                    if (c.statut === 'Payée') { statusClass = 'contract-paid'; badgeClass = 'badge-success'; }
+                    else if (c.statut === 'Terminé') { statusClass = 'contract-expired'; badgeClass = 'badge-expired'; }
+
+                    return `
+                        <div class="contract-card ${statusClass}">
+                            <div class="contract-header">
+                                <div>
+                                    <h4>${escapeHtml(c.description)}</h4>
+                                    ${c.affaire_titre ? `<small>📁 ${escapeHtml(c.affaire_titre)}</small>` : '<small>Sans affaire</small>'}
+                                </div>
+                                <span class="contract-badge ${badgeClass}">${escapeHtml(c.statut)}</span>
+                            </div>
+                            <div class="contract-details">
+                                <div><strong>Prix de base :</strong> ${parseFloat(c.prix_base || 0).toFixed(2)} $</div>
+                                <div><strong>Montant total :</strong> ${parseFloat(c.montant_total || 0).toFixed(2)} $</div>
+                                <div><strong>Périodicité :</strong> ${escapeHtml(c.periodicite || '')}</div>
+                                <div><strong>Créé le :</strong> ${formatDate(c.date_creation)}</div>
+                                ${c.date_paiement ? `<div><strong>Payé le :</strong> ${formatDate(c.date_paiement)}</div>` : ''}
+                                ${c.date_expiration && c.periodicite !== 'Ponctuel' ? `<div><strong>Expire le :</strong> ${formatDate(c.date_expiration)}</div>` : ''}
+                            </div>
+                            ${c.statut === 'Impayée' ? `<button class="btn-primary btn-small" onclick="validatePayment(${c.id})">✓ Valider le paiement</button>` : ''}
+                            ${c.statut === 'Terminé' ? `<div class="contract-expired-notice">⏰ Contrat expiré - Le montant reste comptabilisé dans le total payé</div>` : ''}
+                        </div>
+                    `;
+                }).join('');
+            } catch (err) {
+                console.error('Erreur chargement contrats:', err);
+            }
+        }
+
+        // --- Load commis d'office declarations ---
+        async function loadClientCommisOffice(id) {
+            try {
+                const res = await fetch(`/api/clients/${id}/commis-office`);
+                if (!res.ok) throw new Error('Erreur chargement commis d’office');
+                const declarations = await res.json();
+
+                document.getElementById('commissSection').style.display = 'block';
+                const container = document.getElementById('commissList');
+
+                if (!declarations || declarations.length === 0) {
+                    container.innerHTML = "<p class='no-data'>Aucune déclaration de commis d’office</p>";
+                    return;
+                }
+
+                container.innerHTML = declarations.map(d => {
+                    const statusClass = d.statut === 'Payée' ? 'contract-paid' : 'contract-unpaid';
+                    const badgeClass = d.statut === 'Payée' ? 'badge-success' : 'badge-warning';
+                    return `
+                        <div class="contract-card ${statusClass}">
+                            <div class="contract-header">
+                                <div>
+                                    <h4>⚖️ ${escapeHtml(d.type_acte)}</h4>
+                                    <small>Date : ${formatDate(d.date_acte)}</small>
+                                </div>
+                                <span class="contract-badge ${badgeClass}">${escapeHtml(d.statut)}</span>
+                            </div>
+                            <div class="contract-details">
+                                <div><strong>Montant :</strong> ${parseFloat(d.montant || 0).toFixed(2)} $</div>
+                                <div><strong>Créé le :</strong> ${formatDate(d.date_creation)}</div>
+                                ${d.date_paiement ? `<div><strong>Payé le :</strong> ${formatDate(d.date_paiement)}</div>` : ''}
+                                ${d.note ? `<div><strong>Note :</strong> ${escapeHtml(d.note)}</div>` : ''}
+                            </div>
+                            ${d.statut === 'Impayée' ? `<button class="btn-primary btn-small" onclick="validateCommisPayment(${d.id})">✓ Valider le paiement</button>` : ''}
+                        </div>
+                    `;
+                }).join('');
+            } catch (err) {
+                console.error('Erreur chargement commis d’office:', err);
+            }
+        }
+
+        // --- Open create contract modal ---
+        async function openCreateContractModal() {
+            if (!currentClient) {
+                showNotification("Client non chargé", "error");
+                return;
+            }
+
+            document.getElementById('contract_client_name').value = `${currentClient.nom} ${currentClient.prenom}`;
+
+            // load affaires
+            try {
+                const res = await fetch('/api/affaires');
+                if (res.ok) {
+                    const affaires = await res.json();
+                    const clientAffaires = (affaires || []).filter(a => String(a.client_id) === String(currentClientId));
+                    const select = document.getElementById('contract_affaire');
+                    select.innerHTML = '<option value="">Aucune affaire</option>';
+                    clientAffaires.forEach(a => {
+                        const option = document.createElement('option');
+                        option.value = a.id;
+                        option.textContent = a.titre;
+                        select.appendChild(option);
+                    });
+                }
+            } catch (err) {
+                console.error('Erreur chargement affaires:', err);
+            }
+
+            // reset & calculate
+            document.getElementById('createContractForm').reset();
+            calculateTotal();
+            document.getElementById('createContractModal').style.display = 'flex';
+        }
+
+        function closeCreateContractModal() {
+            document.getElementById('createContractModal').style.display = 'none';
+            document.getElementById('createContractForm').reset();
+        }
+
+        // --- Calculate total for contract modal ---
+        function calculateTotal() {
+            const prixBase = parseFloat(document.getElementById('contract_prix').value) || 0;
+            let totalTaxes = 0;
+
+            // eco participation mandatory
+            totalTaxes += (prixBase * TAX_RATES.eco_participation / 100);
+
+            // other taxes
+            Object.keys(TAX_RATES).forEach(taxKey => {
+                if (taxKey === 'eco_participation') return;
+                const checkbox = document.querySelector(`input[name="tax_${taxKey}"]`);
+                if (checkbox && checkbox.checked) {
+                    totalTaxes += (prixBase * TAX_RATES[taxKey] / 100);
+                }
+            });
+
+            const total = prixBase + totalTaxes;
+
+            document.getElementById('summary_base').textContent = prixBase.toFixed(2) + ' $';
+            document.getElementById('summary_taxes').textContent = totalTaxes.toFixed(2) + ' $';
+            document.getElementById('summary_total').textContent = total.toFixed(2) + ' $';
+        }
+
+        // --- Handle create contract submit ---
+        async function handleCreateContract(event) {
+            event.preventDefault();
+            const form = event.target;
+
+            const taxes = { eco_participation: true }; // mandatory
+            Object.keys(TAX_RATES).forEach(taxKey => {
+                if (taxKey === 'eco_participation') return;
+                const checkbox = form.querySelector(`input[name="tax_${taxKey}"]`);
+                if (checkbox && checkbox.checked) taxes[taxKey] = true;
+            });
+
+            const affaireId = form.querySelector('#contract_affaire').value;
+            const description = form.querySelector('#contract_description').value;
+            const prixBase = parseFloat(form.querySelector('#contract_prix').value) || 0;
+            const periodicite = form.querySelector('#contract_periodicite').value;
+
+            const contractData = {
+                client_id: currentClientId,
+                affaire_id: affaireId ? parseInt(affaireId) : null,
+                description: description,
+                prix_base: prixBase,
+                periodicite: periodicite,
+                taxes: taxes
+            };
+
+            try {
+                const res = await fetch('/api/contrats', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(contractData)
+                });
+                if (res.ok) {
+                    showNotification('Contrat créé avec succès', 'success');
+                    closeCreateContractModal();
+                    await loadClientContracts(currentClientId);
+                    await loadClientStats(currentClientId);
+                } else {
+                    const err = await res.json().catch(() => ({}));
+                    console.error('Erreur serveur:', err);
+                    showNotification('Erreur lors de la création du contrat: ' + (err.error || 'Erreur inconnue'), 'error');
+                }
+            } catch (err) {
+                console.error('Erreur création contrat:', err);
+                showNotification('Erreur lors de la création du contrat', 'error');
+            }
+        }
+
+        // --- Validate contract payment ---
+        async function validatePayment(contractId) {
+            if (!confirm('Confirmer le paiement de ce contrat ?')) return;
+
+            try {
+                const res = await fetch(`/api/contrats/${contractId}/paiement`, { method: 'PUT' });
+                if (res.ok) {
+                    showNotification('Paiement validé', 'success');
+                    await loadClientContracts(currentClientId);
+                    await loadClientStats(currentClientId);
+                } else {
+                    throw new Error('Erreur validation');
+                }
+            } catch (err) {
+                console.error('Erreur validation paiement:', err);
+                showNotification('Erreur lors de la validation', 'error');
+            }
+        }
+
+        // --- Validate commis d'office payment ---
+        async function validateCommisPayment(declarationId) {
+            if (!confirm('Confirmer le paiement de ce commis d’office ?')) return;
+
+            try {
+                const res = await fetch(`/api/commis-office/${declarationId}/paiement`, { method: 'PUT' });
+                if (res.ok) {
+                    showNotification('Paiement validé', 'success');
+                    await loadClientCommisOffice(currentClientId);
+                    await loadClientStats(currentClientId);
+                } else {
+                    throw new Error('Erreur validation');
+                }
+            } catch (err) {
+                console.error('Erreur validation commis paiement:', err);
+                showNotification('Erreur lors de la validation', 'error');
+            }
+        }
+
+        // --- Utilities ---
+        function showNotification(message, type = 'info') {
+            const n = document.createElement('div');
+            n.className = `notification notification-${type}`;
+            n.textContent = message;
+            document.body.appendChild(n);
+            setTimeout(() => n.classList.add('show'), 10);
+            setTimeout(() => { n.classList.remove('show'); setTimeout(() => n.remove(), 300); }, 3000);
+        }
+
+        function formatDate(dateStr) {
+            if (!dateStr) return '-';
+            try {
+                const d = new Date(dateStr);
+                return d.toLocaleDateString();
+            } catch {
+                return dateStr;
+            }
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>"']/g, function (s) {
+                return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[s];
+            });
+        }
+
+        // Expose functions used by inline handlers
+        window.openCreateContractModal = openCreateContractModal;
+        window.closeCreateContractModal = closeCreateContractModal;
+        window.calculateTotal = calculateTotal;
+        window.handleCreateContract = handleCreateContract;
+        window.validatePayment = validatePayment;
+        window.validateCommisPayment = validateCommisPayment;
+
+        // Start
+        init();
+    })();
+    </script>
+</body>
+</html>

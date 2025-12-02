@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Détail de l'affaire - Sterling Law Office</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>Sterling Law</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/dashboard.html" class="nav-link">Tableau de bord</a>
+                <a href="/affaires.html" class="nav-link active">Affaires</a>
+                <a href="/clients.html" class="nav-link">Clients</a>
+                <a href="/commis_office.html" class="nav-link">Commis d'Office</a>
+                <a href="/users.html" class="nav-link" id="usersLink" style="display: none;">Utilisateurs</a>
+            </nav>
+            <div class="sidebar-user" id="userInfo">
+                <!-- Chargé dynamiquement -->
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="page-header">
+                <h1>Détail de l'affaire</h1>
+                <div>
+                    <button class="btn-primary" id="shareBtn" onclick="shareCase()" style="margin-right: 10px;">
+                        📤 Partager
+                    </button>
+                    <button class="btn-secondary" onclick="window.location.href='/affaires.html'">
+                        Retour à la liste
+                    </button>
+                </div>
+            </header>
+            
+            <div id="affaireDetail">
+                <p>Chargement...</p>
+            </div>
+
+            <!-- Section Preuves -->
+            <div class="preuves-section" id="preuvesSection" style="display: none;">
+                <div class="section-header">
+                    <h2>Preuves et Documents</h2>
+                    <button class="btn-primary" onclick="openAddProofModal()">
+                        ➕ Ajouter une preuve
+                    </button>
+                </div>
+
+                <div id="preuvesList" class="preuves-grid">
+                    <!-- Chargé dynamiquement -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Ajout de Preuve -->
+    <div id="addProofModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Ajouter une preuve</h2>
+                <span class="modal-close" onclick="closeAddProofModal()">&times;</span>
+            </div>
+            <form id="addProofForm" onsubmit="handleAddProof(event)">
+                <div class="form-group">
+                    <label for="proof_type">Type de preuve *</label>
+                    <select id="proof_type" name="type" required onchange="updateProofFields()">
+                        <option value="">Sélectionner...</option>
+                        <option value="texte">Texte</option>
+                        <option value="image">Image (URL)</option>
+                        <option value="video">Vidéo (URL)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="proof_titre">Titre *</label>
+                    <input type="text" id="proof_titre" name="titre" required placeholder="Ex: Témoignage de...">
+                </div>
+
+                <div class="form-group" id="proofContentGroup">
+                    <label for="proof_contenu" id="proofContentLabel">Contenu *</label>
+                    <textarea id="proof_contenu" name="contenu" rows="5" required></textarea>
+                    <small id="proofContentHelp">Entrez le contenu de la preuve</small>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn-secondary" onclick="closeAddProofModal()">
+                        Annuler
+                    </button>
+                    <button type="submit" class="btn-primary">
+                        Ajouter
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Partage -->
+    <div id="shareModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Lien de partage</h2>
+                <span class="modal-close" onclick="closeShareModal()">&times;</span>
+            </div>
+            <div style="padding: 20px;">
+                <p>Lien de partage créé avec succès ! Ce lien expirera dans 2 heures.</p>
+                <div class="share-link-box">
+                    <input type="text" id="shareLink" readonly>
+                    <button class="btn-primary" onclick="copyShareLink()">📋 Copier</button>
+                </div>
+                <p class="share-expiry">Expire le : <strong id="shareExpiry"></strong></p>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/main.js"></script>
+    <script>
+        let currentAffaireId = null;
+        let currentAffaire = null;
+
+        async function init() {
+            const user = await checkAuth();
+            if (!user) return;
+
+            displayUserInfo(user);
+            
+            const urlParams = new URLSearchParams(window.location.search);
+            currentAffaireId = urlParams.get('id');
+            
+            if (currentAffaireId) {
+                await loadAffaireDetail(currentAffaireId);
+                await loadProofs(currentAffaireId);
+            } else {
+                document.getElementById('affaireDetail').innerHTML = 
+                    '<p class="error">ID d\'affaire manquant</p>';
+            }
+        }
+
+        async function loadAffaireDetail(id) {
+            try {
+                const affaire = await fetch(`/api/affaires/${id}`).then(r => r.json());
+                currentAffaire = affaire;
+                
+                document.getElementById('affaireDetail').innerHTML = `
+                    <div class="detail-card">
+                        <div class="detail-header-row">
+                            <h2>${affaire.titre}</h2>
+                            <div class="status-changer">
+                                <label for="statutSelect">Statut:</label>
+                                <select id="statutSelect" class="status-select" onchange="updateStatut()">
+                                    <option value="En cours" ${affaire.statut === 'En cours' ? 'selected' : ''}>En cours</option>
+                                    <option value="Terminé" ${affaire.statut === 'Terminé' ? 'selected' : ''}>Terminé</option>
+                                    <option value="Suspendu" ${affaire.statut === 'Suspendu' ? 'selected' : ''}>Suspendu</option>
+                                    <option value="Classé" ${affaire.statut === 'Classé' ? 'selected' : ''}>Classé</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="detail-grid">
+                            <div class="detail-item">
+                                <strong>Type</strong>
+                                <span>${affaire.type_affaire}</span>
+                            </div>
+                            <div class="detail-item">
+                                <strong>Client</strong>
+                                <span>${affaire.client_nom || 'N/A'} ${affaire.client_prenom || ''}</span>
+                            </div>
+                            <div class="detail-item">
+                                <strong>Avocat</strong>
+                                <span>${affaire.avocat_nom || 'Non assigné'}</span>
+                            </div>
+                            <div class="detail-item">
+                                <strong>Date de création</strong>
+                                <span>${formatDate(affaire.date_creation)}</span>
+                            </div>
+                        </div>
+                        
+                        ${affaire.victimes && affaire.victimes.length > 0 ? `
+                            <div class="detail-section">
+                                <h3>Victimes</h3>
+                                <ul>
+                                    ${affaire.victimes.map(v => `<li>${v}</li>`).join('')}
+                                </ul>
+                            </div>
+                        ` : ''}
+                        
+                        ${affaire.chefs_inculpation && affaire.chefs_inculpation.length > 0 ? `
+                            <div class="detail-section">
+                                <h3>Chefs d'inculpation</h3>
+                                <ul>
+                                    ${affaire.chefs_inculpation.map(c => `<li>${c}</li>`).join('')}
+                                </ul>
+                            </div>
+                        ` : ''}
+                        
+                        ${affaire.description ? `
+                            <div class="detail-section">
+                                <h3>Description</h3>
+                                <p>${affaire.description}</p>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+
+                document.getElementById('preuvesSection').style.display = 'block';
+            } catch (error) {
+                console.error('Erreur chargement affaire:', error);
+                document.getElementById('affaireDetail').innerHTML = 
+                    '<p class="error">Erreur lors du chargement de l\'affaire</p>';
+            }
+        }
+
+        async function updateStatut() {
+            const newStatut = document.getElementById('statutSelect').value;
+            
+            try {
+                const response = await fetch(`/api/affaires/${currentAffaireId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        ...currentAffaire,
+                        statut: newStatut
+                    })
+                });
+
+                if (response.ok) {
+                    currentAffaire.statut = newStatut;
+                    showNotification('Statut mis à jour avec succès', 'success');
+                } else {
+                    throw new Error('Erreur mise à jour');
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+                showNotification('Erreur lors de la mise à jour du statut', 'error');
+            }
+        }
+
+        async function loadProofs(affaireId) {
+            try {
+                const preuves = await fetch(`/api/affaires/${affaireId}/preuves`).then(r => r.json());
+                const container = document.getElementById('preuvesList');
+
+                if (preuves.length === 0) {
+                    container.innerHTML = '<p class="no-proofs">Aucune preuve ajoutée pour le moment</p>';
+                    return;
+                }
+
+                container.innerHTML = preuves.map(p => `
+                    <div class="proof-card" data-type="${p.type}">
+                        <div class="proof-header">
+                            <span class="proof-type-badge">${getProofTypeIcon(p.type)} ${p.type}</span>
+                            <button class="btn-delete" onclick="deleteProof(${p.id})">🗑️</button>
+                        </div>
+                        <h4>${p.titre}</h4>
+                        <div class="proof-content">
+                            ${renderProofContent(p)}
+                        </div>
+                        <small class="proof-date">Ajouté le ${formatDate(p.date_ajout)}</small>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Erreur chargement preuves:', error);
+            }
+        }
+
+        function getProofTypeIcon(type) {
+            const icons = {
+                'texte': '📄',
+                'image': '🖼️',
+                'video': '🎥'
+            };
+            return icons[type] || '📎';
+        }
+
+        function renderProofContent(proof) {
+            switch(proof.type) {
+                case 'texte':
+                    return `<p>${proof.contenu}</p>`;
+                case 'image':
+                    return `<img src="${proof.contenu}" alt="${proof.titre}" class="proof-image">`;
+                case 'video':
+                    return `<video controls class="proof-video"><source src="${proof.contenu}">Votre navigateur ne supporte pas la vidéo.</video>`;
+                default:
+                    return `<p>${proof.contenu}</p>`;
+            }
+        }
+
+        function updateProofFields() {
+            const type = document.getElementById('proof_type').value;
+            const label = document.getElementById('proofContentLabel');
+            const help = document.getElementById('proofContentHelp');
+            const textarea = document.getElementById('proof_contenu');
+
+            if (type === 'texte') {
+                label.textContent = 'Contenu *';
+                help.textContent = 'Entrez le texte de la preuve';
+                textarea.placeholder = 'Décrivez la preuve en détail...';
+                textarea.rows = 5;
+            } else if (type === 'image') {
+                label.textContent = 'URL de l\'image *';
+                help.textContent = 'Entrez l\'URL complète de l\'image hébergée';
+                textarea.placeholder = 'https://exemple.com/image.jpg';
+                textarea.rows = 2;
+            } else if (type === 'video') {
+                label.textContent = 'URL de la vidéo *';
+                help.textContent = 'Entrez l\'URL complète de la vidéo hébergée';
+                textarea.placeholder = 'https://exemple.com/video.mp4';
+                textarea.rows = 2;
+            }
+        }
+
+        function openAddProofModal() {
+            document.getElementById('addProofModal').style.display = 'flex';
+        }
+
+        function closeAddProofModal() {
+            document.getElementById('addProofModal').style.display = 'none';
+            document.getElementById('addProofForm').reset();
+        }
+
+        async function handleAddProof(event) {
+            event.preventDefault();
+            
+            const formData = new FormData(event.target);
+            const proofData = {
+                type: formData.get('type'),
+                titre: formData.get('titre'),
+                contenu: formData.get('contenu')
+            };
+
+            try {
+                const response = await fetch(`/api/affaires/${currentAffaireId}/preuves`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(proofData)
+                });
+
+                if (response.ok) {
+                    showNotification('Preuve ajoutée avec succès', 'success');
+                    closeAddProofModal();
+                    await loadProofs(currentAffaireId);
+                } else {
+                    throw new Error('Erreur ajout');
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+                showNotification('Erreur lors de l\'ajout de la preuve', 'error');
+            }
+        }
+
+        async function deleteProof(preuveId) {
+            if (!confirm('Êtes-vous sûr de vouloir supprimer cette preuve ?')) return;
+
+            try {
+                const response = await fetch(`/api/affaires/${currentAffaireId}/preuves/${preuveId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    showNotification('Preuve supprimée', 'success');
+                    await loadProofs(currentAffaireId);
+                } else {
+                    throw new Error('Erreur suppression');
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+                showNotification('Erreur lors de la suppression', 'error');
+            }
+        }
+
+        async function shareCase() {
+            try {
+                const response = await fetch(`/api/affaires/${currentAffaireId}/share`, {
+                    method: 'POST'
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    document.getElementById('shareLink').value = data.url;
+                    document.getElementById('shareExpiry').textContent = new Date(data.expiresAt).toLocaleString('fr-FR');
+                    document.getElementById('shareModal').style.display = 'flex';
+                } else {
+                    throw new Error('Erreur partage');
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+                showNotification('Erreur lors de la création du lien', 'error');
+            }
+        }
+
+        function closeShareModal() {
+            document.getElementById('shareModal').style.display = 'none';
+        }
+
+        function copyShareLink() {
+            const input = document.getElementById('shareLink');
+            input.select();
+            document.execCommand('copy');
+            showNotification('Lien copié !', 'success');
+        }
+
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.className = `notification notification-${type}`;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.classList.add('show');
+            }, 10);
+
+            setTimeout(() => {
+                notification.classList.remove('show');
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        init();
+    </script>
+</body>
+</html>

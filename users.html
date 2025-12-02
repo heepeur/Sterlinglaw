@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion Utilisateurs - Sterling Law Office</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>Sterling Law</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/dashboard.html" class="nav-link">Tableau de bord</a>
+                <a href="/affaires.html" class="nav-link">Affaires</a>
+                <a href="/clients.html" class="nav-link">Clients</a>
+                <a href="/commis_office.html" class="nav-link">Commis d'Office</a>
+                <a href="/users.html" class="nav-link active">Utilisateurs</a>
+            </nav>
+            <div class="sidebar-user" id="userInfo"></div>
+        </aside>
+
+        <main class="main-content">
+            <header class="page-header">
+                <h1>👥 Gestion des Utilisateurs</h1>
+                <p style="color: var(--text-light); font-size: 14px;">
+                    Réservé aux Avocats Associés
+                </p>
+            </header>
+            
+            <div class="users-grid" id="usersGrid">
+                <p>Chargement des membres...</p>
+            </div>
+        </main>
+    </div>
+
+    <script src="/js/main.js"></script>
+    <script>
+        let currentUser = null;
+
+        async function init() {
+            currentUser = await checkAuth();
+            if (!currentUser) return;
+
+            // Vérifier si l'utilisateur est Avocat Associé
+            if (currentUser.grade !== 'Avocat Associé') {
+                document.querySelector('.main-content').innerHTML = `
+                    <div class="detail-card" style="text-align: center; margin-top: 50px;">
+                        <h2 style="color: var(--danger-color);">🔒 Accès refusé</h2>
+                        <p>Cette page est réservée aux Avocats Associés.</p>
+                        <button class="btn-secondary" onclick="window.location.href='/dashboard.html'">
+                            Retour au tableau de bord
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            displayUserInfo(currentUser);
+            await loadAllMembers();
+        }
+
+        async function loadAllMembers() {
+            try {
+                const response = await fetch('/api/users/all');
+                
+                if (!response.ok) {
+                    throw new Error('Erreur chargement');
+                }
+
+                const members = await response.json();
+                const container = document.getElementById('usersGrid');
+
+                if (members.length === 0) {
+                    container.innerHTML = '<p class="no-data">Aucun membre trouvé</p>';
+                    return;
+                }
+
+                container.innerHTML = members.map(member => {
+                    const avatarUrl = member.avatar 
+                        ? `https://cdn.discordapp.com/avatars/${member.id}/${member.avatar}.png`
+                        : 'https://cdn.discordapp.com/embed/avatars/0.png';
+
+                    return `
+                        <div class="user-card ${member.currentGrades && member.currentGrades.length > 0 ? 'has-grade' : 'no-grade'}">
+                            <div class="user-card-header">
+                                <img src="${avatarUrl}" alt="Avatar" class="user-card-avatar">
+                                <div class="user-card-info">
+                                    <h4>${member.displayName}</h4>
+                                    <small>@${member.username}</small>
+                                </div>
+                            </div>
+                            
+                            <div class="user-card-body">
+                                <label>Rôles (sélection multiple) :</label>
+                                <div class="roles-checkboxes">
+                                    <label class="role-checkbox">
+                                        <input type="checkbox" value="Avocat Junior" 
+                                               ${member.currentGrades && member.currentGrades.includes('Avocat Junior') ? 'checked' : ''}
+                                               onchange="updateMemberRoles('${member.id}')">
+                                        <span>Avocat Junior</span>
+                                    </label>
+                                    <label class="role-checkbox">
+                                        <input type="checkbox" value="Avocat" 
+                                               ${member.currentGrades && member.currentGrades.includes('Avocat') ? 'checked' : ''}
+                                               onchange="updateMemberRoles('${member.id}')">
+                                        <span>Avocat</span>
+                                    </label>
+                                    <label class="role-checkbox">
+                                        <input type="checkbox" value="Avocat Senior" 
+                                               ${member.currentGrades && member.currentGrades.includes('Avocat Senior') ? 'checked' : ''}
+                                               onchange="updateMemberRoles('${member.id}')">
+                                        <span>Avocat Senior</span>
+                                    </label>
+                                    <label class="role-checkbox">
+                                        <input type="checkbox" value="Avocat Associé" 
+                                               ${member.currentGrades && member.currentGrades.includes('Avocat Associé') ? 'checked' : ''}
+                                               onchange="updateMemberRoles('${member.id}')">
+                                        <span>Avocat Associé</span>
+                                    </label>
+                                </div>
+                                
+                                <div class="current-grades">
+                                    ${member.currentGrades && member.currentGrades.length > 0 ? 
+                                        member.currentGrades.map(g => `<span class="current-grade-badge">${g}</span>`).join(' ')
+                                    : `<span class="no-grade-badge">Sans rôle</span>`}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (error) {
+                console.error('Erreur chargement membres:', error);
+                document.getElementById('usersGrid').innerHTML = `
+                    <p class="error">Erreur lors du chargement des membres</p>
+                `;
+            }
+        }
+
+        async function updateMemberRoles(userId) {
+            const card = event.target.closest('.user-card');
+            const checkboxes = card.querySelectorAll('input[type="checkbox"]:checked');
+            const selectedRoles = Array.from(checkboxes).map(cb => cb.value);
+
+            try {
+                const response = await fetch(`/api/users/${userId}/roles`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ roles: selectedRoles })
+                });
+
+                if (response.ok) {
+                    // Mettre à jour uniquement les badges sans recharger toute la page
+                    const gradesContainer = card.querySelector('.current-grades');
+                    if (selectedRoles.length > 0) {
+                        gradesContainer.innerHTML = selectedRoles.map(g => 
+                            `<span class="current-grade-badge">${g}</span>`
+                        ).join(' ');
+                        card.classList.add('has-grade');
+                        card.classList.remove('no-grade');
+                    } else {
+                        gradesContainer.innerHTML = '<span class="no-grade-badge">Sans rôle</span>';
+                        card.classList.remove('has-grade');
+                        card.classList.add('no-grade');
+                    }
+                    
+                    showNotification('Rôles mis à jour avec succès', 'success');
+                } else {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Erreur inconnue');
+                }
+            } catch (error) {
+                console.error('Erreur:', error);
+                showNotification('Erreur lors de la mise à jour : ' + error.message, 'error');
+                // Recharger en cas d'erreur
+                await loadAllMembers();
+            }
+        }
+
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.className = `notification notification-${type}`;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+
+            setTimeout(() => notification.classList.add('show'), 10);
+            setTimeout(() => {
+                notification.classList.remove('show');
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        init();
+    </script>
+</body>
+</html>

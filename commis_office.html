@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Commis d'Office - Sterling Law Office</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+</head>
+<body>
+  <div class="container">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h2>Sterling Law</h2>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="/dashboard.html" class="nav-link">Tableau de bord</a>
+        <a href="/affaires.html" class="nav-link">Affaires</a>
+        <a href="/clients.html" class="nav-link">Clients</a>
+        <a href="/commis_office.html" class="nav-link active">Commis d'Office</a>
+        <a href="/users.html" class="nav-link" id="usersLink" style="display: none;">Utilisateurs</a>
+      </nav>
+      <div class="sidebar-user" id="userInfo"></div>
+    </aside>
+
+    <main class="main-content">
+      <header class="page-header">
+        <h1>Commis d'Office</h1>
+        <button class="btn-primary" onclick="openNewDeclarationModal()">
+          ➕ Nouvelle déclaration
+        </button>
+      </header>
+
+      <!-- Statistiques Commis d'Office -->
+      <div class="dashboard-cards" id="commissStats">
+        <div class="card">
+          <h3>Total déclarations</h3>
+          <p class="card-number" id="totalDeclarations">-</p>
+        </div>
+        <div class="card">
+          <h3>Interrogatoires</h3>
+          <p class="card-number" id="totalInterrogatoires">-</p>
+        </div>
+        <div class="card">
+          <h3>Préparations procès</h3>
+          <p class="card-number" id="totalPreparations">-</p>
+        </div>
+        <div class="card">
+          <h3>Procès</h3>
+          <p class="card-number" id="totalProces">-</p>
+        </div>
+        <div class="card">
+          <h3>Total payé</h3>
+          <p class="card-number" style="color: var(--success-color);" id="totalPaye">-</p>
+        </div>
+        <div class="card">
+          <h3>Total impayé</h3>
+          <p class="card-number" style="color: var(--warning-color);" id="totalImpaye">-</p>
+        </div>
+      </div>
+
+      <div class="table-container">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Client</th>
+              <th>Type d'acte</th>
+              <th>Date</th>
+              <th>Montant</th>
+              <th>Statut</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="commissTableBody">
+            <tr>
+              <td colspan="6" class="text-center">Chargement...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal Nouvelle Déclaration -->
+  <div id="newDeclarationModal" class="modal" style="display:none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Nouvelle déclaration de commis d'office</h2>
+        <span class="modal-close" onclick="closeNewDeclarationModal()">&times;</span>
+      </div>
+      <form id="newDeclarationForm" onsubmit="handleNewDeclaration(event)">
+        <div class="form-group">
+          <label for="decl_client_id">Client *</label>
+          <select id="decl_client_id" name="client_id" required>
+            <option value="">Sélectionner un client...</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Type d'acte (sélection multiple) *</label>
+          <div class="acte-checkboxes">
+            <label class="acte-checkbox">
+              <input type="checkbox" name="type_acte" value="Interrogatoire" onchange="updateMontantPreview()">
+              <span>Interrogatoire (2 500 $)</span>
+            </label>
+            <label class="acte-checkbox">
+              <input type="checkbox" name="type_acte" value="Préparation procès" onchange="updateMontantPreview()">
+              <span>Préparation procès (2 750 $)</span>
+            </label>
+            <label class="acte-checkbox">
+              <input type="checkbox" name="type_acte" value="Procès" onchange="updateMontantPreview()">
+              <span>Procès (4 500 $)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="decl_date">Date de l'acte *</label>
+          <input type="date" id="decl_date" name="date_acte" required>
+        </div>
+
+        <div class="form-group">
+          <label for="decl_note">Note</label>
+          <textarea id="decl_note" name="note" rows="3" placeholder="Détails complémentaires..."></textarea>
+        </div>
+
+        <div class="montant-preview" id="montantPreview" style="display: none;">
+          <strong>Montant à facturer :</strong>
+          <span id="montantValue">0 $</span>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn-secondary" onclick="closeNewDeclarationModal()">Annuler</button>
+          <button type="submit" class="btn-primary">Créer la déclaration</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/main.js"></script>
+  <script>
+    // Tarifs constants
+    const TARIFS = {
+      "Interrogatoire": 2500,
+      "Préparation procès": 2750,
+      "Procès": 4500
+    };
+
+    // Helper: fallback formatDate si non défini dans main.js
+    if (typeof formatDate === "undefined") {
+      function formatDate(dateStr) {
+        if (!dateStr) return "-";
+        const d = new Date(dateStr);
+        if (isNaN(d)) return dateStr;
+        return d.toLocaleDateString("fr-FR");
+      }
+    }
+
+    async function init() {
+      // checkAuth & displayUserInfo sont supposés être dans /js/main.js
+      if (typeof checkAuth === "function") {
+        const user = await checkAuth();
+        if (!user) return;
+        if (typeof displayUserInfo === "function") displayUserInfo(user);
+      }
+      await loadCommisOffice();
+    }
+
+    async function loadCommisOffice() {
+      try {
+        const res = await fetch("/api/commis-office");
+        const declarations = await res.json();
+
+        const tbody = document.getElementById("commissTableBody");
+
+        // Stats
+        let totalInterrogatoires = 0;
+        let totalPreparations = 0;
+        let totalProces = 0;
+        let totalPaye = 0;
+        let totalImpaye = 0;
+
+        // If empty array
+        if (!Array.isArray(declarations) || declarations.length === 0) {
+          document.getElementById("totalDeclarations").textContent = 0;
+          document.getElementById("totalInterrogatoires").textContent = 0;
+          document.getElementById("totalPreparations").textContent = 0;
+          document.getElementById("totalProces").textContent = 0;
+          document.getElementById("totalPaye").textContent = "0.00 $";
+          document.getElementById("totalImpaye").textContent = "0.00 $";
+          tbody.innerHTML = '<tr><td colspan="6" class="text-center">Aucune déclaration trouvée</td></tr>';
+          return;
+        }
+
+        // Compute stats & build rows
+        const rowsHtml = declarations.map(d => {
+          // type_acte can be string like "Interrogatoire, Procès"
+          const actes = (d.type_acte || "").split(",").map(s => s.trim()).filter(Boolean);
+          actes.forEach(acte => {
+            if (acte === "Interrogatoire") totalInterrogatoires++;
+            if (acte === "Préparation procès") totalPreparations++;
+            if (acte === "Procès") totalProces++;
+          });
+
+          const montantNum = parseFloat(d.montant) || 0;
+          if (d.statut === "Payée") totalPaye += montantNum;
+          else totalImpaye += montantNum;
+
+          const statutBadgeClass = d.statut === "Payée" ? "badge-success" : "badge-warning";
+
+          const actionHtml = d.statut === "Impayée" ?
+            `<button class="btn-small" onclick="validatePayment(${d.id})">✓ Valider paiement</button>` :
+            `<span style="color: var(--success-color); font-size: 12px;">✓ Payée</span>`;
+
+          return `
+            <tr>
+              <td>${escapeHtml(d.client_nom || "")} ${escapeHtml(d.client_prenom || "")}</td>
+              <td>${escapeHtml(d.type_acte || "")}</td>
+              <td>${formatDate(d.date_acte)}</td>
+              <td><strong>${montantNum.toFixed(2)} $</strong></td>
+              <td><span class="badge ${statutBadgeClass}">${escapeHtml(d.statut || "")}</span></td>
+              <td>${actionHtml}</td>
+            </tr>
+          `;
+        }).join("");
+
+        tbody.innerHTML = rowsHtml;
+
+        // show stats
+        document.getElementById("totalDeclarations").textContent = declarations.length;
+        document.getElementById("totalInterrogatoires").textContent = totalInterrogatoires;
+        document.getElementById("totalPreparations").textContent = totalPreparations;
+        document.getElementById("totalProces").textContent = totalProces;
+        document.getElementById("totalPaye").textContent = totalPaye.toFixed(2) + " $";
+        document.getElementById("totalImpaye").textContent = totalImpaye.toFixed(2) + " $";
+
+      } catch (err) {
+        console.error("Erreur chargement déclarations:", err);
+        const tbody = document.getElementById("commissTableBody");
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center">Erreur chargement déclarations</td></tr>';
+      }
+    }
+
+    // Ouvre la modale et charge les clients
+    async function openNewDeclarationModal() {
+      try {
+        const res = await fetch("/api/clients");
+        const clients = await res.json();
+        const select = document.getElementById("decl_client_id");
+        select.innerHTML = '<option value="">Sélectionner un client...</option>';
+        clients.forEach(c => {
+          const opt = document.createElement("option");
+          opt.value = c.id;
+          opt.textContent = `${c.nom} ${c.prenom}`;
+          select.appendChild(opt);
+        });
+      } catch (err) {
+        console.error("Erreur chargement clients:", err);
+      }
+
+      // default date today
+      const dateInput = document.getElementById("decl_date");
+      dateInput.valueAsDate = new Date();
+
+      document.getElementById("newDeclarationModal").style.display = "flex";
+    }
+
+    function closeNewDeclarationModal() {
+      document.getElementById("newDeclarationModal").style.display = "none";
+      document.getElementById("newDeclarationForm").reset();
+      document.getElementById("montantPreview").style.display = "none";
+      document.getElementById("montantValue").textContent = "0 $";
+    }
+
+    // Update preview montant when checkboxes change
+    function updateMontantPreview() {
+      const checkboxes = document.querySelectorAll('input[name="type_acte"]:checked');
+      let total = 0;
+      checkboxes.forEach(cb => {
+        total += TARIFS[cb.value] || 0;
+      });
+
+      const preview = document.getElementById("montantPreview");
+      const valueSpan = document.getElementById("montantValue");
+
+      if (total > 0) {
+        valueSpan.textContent = total.toFixed(2) + " $";
+        preview.style.display = "flex";
+      } else {
+        preview.style.display = "none";
+        valueSpan.textContent = "0 $";
+      }
+    }
+
+    // Create new declaration
+    async function handleNewDeclaration(event) {
+      event.preventDefault();
+      event.stopPropagation();
+
+      const form = event.target;
+      const submitBtn = form.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
+
+      try {
+        const checkboxes = form.querySelectorAll('input[name="type_acte"]:checked');
+        if (checkboxes.length === 0) {
+          showNotification("Veuillez sélectionner au moins un type d'acte", "error");
+          return;
+        }
+
+        const typesActes = Array.from(checkboxes).map(cb => cb.value);
+        const formData = new FormData(form);
+
+        const declarationData = {
+          client_id: formData.get("client_id"),
+          type_acte: typesActes.join(", "),
+          date_acte: formData.get("date_acte"),
+          note: formData.get("note")
+        };
+
+        const response = await fetch("/api/commis-office", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(declarationData)
+        });
+
+        if (response.ok) {
+          showNotification("Déclaration créée avec succès", "success");
+          closeNewDeclarationModal();
+          await loadCommisOffice();
+        } else {
+          const err = await response.json().catch(() => ({}));
+          showNotification("Erreur : " + (err.error || "Erreur inconnue"), "error");
+        }
+      } catch (err) {
+        console.error("Erreur:", err);
+        showNotification("Erreur lors de la création", "error");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    }
+
+    // Validate payment for a declaration
+    async function validatePayment(declarationId) {
+      if (!confirm("Confirmer le paiement de cette déclaration ?")) return;
+      try {
+        const response = await fetch(`/api/commis-office/${declarationId}/paiement`, { method: "PUT" });
+        if (response.ok) {
+          showNotification("Paiement validé", "success");
+          await loadCommisOffice();
+        } else {
+          throw new Error("Erreur validation");
+        }
+      } catch (err) {
+        console.error("Erreur:", err);
+        showNotification("Erreur lors de la validation", "error");
+      }
+    }
+
+    // Small notification helper
+    function showNotification(message, type) {
+      const notification = document.createElement("div");
+      notification.className = `notification notification-${type}`;
+      notification.textContent = message;
+      document.body.appendChild(notification);
+
+      // show & remove
+      setTimeout(() => notification.classList.add("show"), 10);
+      setTimeout(() => {
+        notification.classList.remove("show");
+        setTimeout(() => notification.remove(), 300);
+      }, 3000);
+    }
+
+    // Very small HTML-escape helper for safety when injecting text
+    function escapeHtml(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // init
+    init();
+  </script>
+</body>
+</html>

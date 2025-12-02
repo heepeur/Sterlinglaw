@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Sterling Law Office</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>Sterling Law</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/dashboard.html" class="nav-link active">Tableau de bord</a>
+                <a href="/affaires.html" class="nav-link">Affaires</a>
+                <a href="/clients.html" class="nav-link">Clients</a>
+                <a href="/commis_office.html" class="nav-link">Commis d'Office</a>
+                <a href="/users.html" class="nav-link" id="usersLink" style="display: none;">Utilisateurs</a>
+            </nav>
+            <div class="sidebar-user" id="userInfo">
+                <!-- Chargé dynamiquement -->
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="page-header">
+                <h1>Tableau de bord</h1>
+            </header>
+            
+            <div class="dashboard-cards">
+                <div class="card">
+                    <h3>Affaires en cours</h3>
+                    <p class="card-number" id="affairesCount">-</p>
+                </div>
+                <div class="card">
+                    <h3>Clients actifs</h3>
+                    <p class="card-number" id="clientsCount">-</p>
+                </div>
+                <div class="card">
+                    <h3>Avocats</h3>
+                    <p class="card-number" id="usersCount">-</p>
+                </div>
+            </div>
+
+            <div class="quick-actions">
+                <h2>Actions rapides</h2>
+                <button class="btn-primary" onclick="window.location.href='/affaires.html'">
+                    Voir les affaires
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <script src="js/main.js"></script>
+    <script>
+        // Initialisation du dashboard
+        async function initDashboard() {
+            const user = await checkAuth();
+            if (!user) return;
+
+            displayUserInfo(user);
+            
+            // Afficher le lien Utilisateurs pour les Avocats Associés
+            if (user.grade === 'Avocat Associé') {
+                document.getElementById('usersLink').style.display = 'block';
+            }
+            
+            loadDashboardStats();
+        }
+
+        async function loadDashboardStats() {
+            try {
+                const [affaires, clients, users] = await Promise.all([
+                    fetch('/api/affaires').then(r => r.json()),
+                    fetch('/api/clients').then(r => r.json()),
+                    fetch('/api/users').then(r => r.json())
+                ]);
+
+                document.getElementById('affairesCount').textContent = affaires.length;
+                document.getElementById('clientsCount').textContent = clients.length;
+                document.getElementById('usersCount').textContent = users.length;
+            } catch (error) {
+                console.error('Erreur chargement stats:', error);
+            }
+        }
+
+        initDashboard();
+    </script>
+</body>
+</html>

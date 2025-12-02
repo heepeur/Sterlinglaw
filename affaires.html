@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Affaires - Sterling Law Office</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>Sterling Law</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/dashboard.html" class="nav-link">Tableau de bord</a>
+                <a href="/affaires.html" class="nav-link active">Affaires</a>
+                <a href="/clients.html" class="nav-link">Clients</a>
+                <a href="/commis_office.html" class="nav-link">Commis d'Office</a>
+                <a href="/users.html" class="nav-link" id="usersLink" style="display: none;">Utilisateurs</a>
+            </nav>
+            <div class="sidebar-user" id="userInfo">
+                <!-- Chargé dynamiquement -->
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="page-header">
+                <h1>Gestion des Affaires</h1>
+                <button class="btn-primary" onclick="openCreateCaseModal()">
+                    Créer une Affaire
+                </button>
+            </header>
+            
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Titre</th>
+                            <th>Client</th>
+                            <th>Avocat</th>
+                            <th>Statut</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="affairesTableBody">
+                        <tr>
+                            <td colspan="5" class="text-center">Chargement...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Création d'Affaire -->
+    <div id="createCaseModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Créer une nouvelle affaire</h2>
+                <span class="modal-close" onclick="closeCreateCaseModal()">&times;</span>
+            </div>
+            <form id="createCaseForm" onsubmit="handleNewCaseSubmit(event)">
+                <div class="form-group">
+                    <label for="titre">Titre de l'affaire *</label>
+                    <input type="text" id="titre" name="titre" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="type_affaire">Type d'affaire *</label>
+                    <select id="type_affaire" name="type_affaire" required>
+                        <option value="">Sélectionner...</option>
+                        <option value="Pénal">Pénal</option>
+                        <option value="Civil">Civil</option>
+                        <option value="Commercial">Commercial</option>
+                        <option value="Administratif">Administratif</option>
+                        <option value="Famille">Famille</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="client_id">Client *</label>
+                    <select id="client_id" name="client_id" required>
+                        <option value="">Sélectionner un client...</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="avocat_id">Avocat en charge *</label>
+                    <select id="avocat_id" name="avocat_id" required>
+                        <option value="">Sélectionner un avocat...</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="chefs_inculpation">Chefs d'inculpation</label>
+                    <textarea id="chefs_inculpation" name="chefs_inculpation" 
+                              placeholder="Un chef par ligne&#10;Exemple: Vol qualifié&#10;Recel de biens volés" 
+                              rows="4"></textarea>
+                    <small>Un chef d'inculpation par ligne</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="victimes">Victimes</label>
+                    <textarea id="victimes" name="victimes" 
+                              placeholder="Une victime par ligne&#10;Exemple: Jean Dupont&#10;Marie Martin" 
+                              rows="4"></textarea>
+                    <small>Une victime par ligne</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="description">Description</label>
+                    <textarea id="description" name="description" rows="5" 
+                              placeholder="Détails de l'affaire..."></textarea>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn-secondary" onclick="closeCreateCaseModal()">
+                        Annuler
+                    </button>
+                    <button type="submit" class="btn-primary">
+                        Créer l'affaire
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/main.js"></script>
+    <script>
+        async function init() {
+            const user = await checkAuth();
+            if (!user) return;
+
+            displayUserInfo(user);
+            await fetchDropdownData();
+            await loadAffaires();
+        }
+
+        async function loadAffaires() {
+            try {
+                const affaires = await fetch('/api/affaires').then(r => r.json());
+                const tbody = document.getElementById('affairesTableBody');
+                
+                if (affaires.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center">Aucune affaire trouvée</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = affaires.map(a => `
+                    <tr>
+                        <td>${a.titre}</td>
+                        <td>${a.client_nom || 'N/A'} ${a.client_prenom || ''}</td>
+                        <td>${a.avocat_nom || 'Non assigné'}</td>
+                        <td><span class="badge badge-${a.statut.toLowerCase().replace(' ', '-')}">${a.statut}</span></td>
+                        <td>
+                            <button class="btn-small" onclick="window.location.href='/affaire_detail.html?id=${a.id}'">
+                                Voir / Modifier
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Erreur chargement affaires:', error);
+            }
+        }
+
+        function openCreateCaseModal() {
+            document.getElementById('createCaseModal').style.display = 'flex';
+        }
+
+        function closeCreateCaseModal() {
+            document.getElementById('createCaseModal').style.display = 'none';
+            document.getElementById('createCaseForm').reset();
+        }
+
+        init();
+    </script>
+</body>
+</html>
